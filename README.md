@@ -29,16 +29,19 @@ Beim Start öffnet sich ein kleines **Steuerfenster** mit allen Sequenzen und de
 
 Bewegt man während eines Ablaufs die Maus, **pausiert** der Ablauf automatisch. Mit „Weiter“ holt er Firefox wieder nach vorn und macht dort weiter.
 
+**Laptop-Deckel** (`power` in config.yaml): Während eine Sequenz läuft (auch pausiert), stellt das Programm in den Energieoptionen „Zuklappen“ auf „Nichts unternehmen“, danach und beim Programmstart wieder auf „Energie sparen“ (am Netz und im Akku, ohne Adminrechte). Ist der Deckel beim Ende der Sequenz schon zu, reagiert Windows darauf nicht mehr. Dann geht das Programm nach `sleep_delay` Sekunden selbst in den Energiesparmodus, falls der Deckel noch zu ist. `lid_control: false` schaltet das ab. Ob die Bilderkennung bei geschlossenem Deckel ohne externen Monitor funktioniert, hängt am Gerät: Der Bildschirm geht dabei aus.
+
 ## Sequenzen
 
 Sequenzen sind YAML-Dateien unter `scenarios/`, siehe `scenarios/beispiel.yaml.example`.
 
 | Aktion | Wert | Optionen |
 |---|---|---|
-| `click`, `double_click`, `right_click`, `move` | Bild | `offset: [dx, dy]`, `timeout`, `threshold`, `grayscale`, `check_end`, `pick` (`links`, `rechts`, `oben`, `unten`) (bei mehreren gleichen Treffern den äußersten nehmen) |
+| `click`, `double_click`, `right_click`, `move` | Bild | `offset: [dx, dy]`, `timeout`, `threshold`, `grayscale`, `check_end`, `missing_ends_loop`, `pick` (`links`, `rechts`, `oben`, `unten`) (bei mehreren gleichen Treffern den äußersten nehmen) |
 | `drag_over` | Bild oder Liste von Varianten | alle Treffer suchen, beim ersten die linke Maustaste drücken und mit gedrückter Taste von Treffer zu Treffer (jeweils zum nächsten) fahren, bis keiner mehr zu sehen ist; `timeout`, `threshold`, `grayscale` |
-| `wait_for`, `expect` | Bild | `timeout`, `threshold`, `grayscale`, `check_end` |
+| `wait_for`, `expect` | Bild | `timeout`, `threshold`, `grayscale`, `check_end`, `missing_ends_loop` |
 | `expect_not` | Bild (wartet, bis es verschwunden ist) | `timeout`, `threshold`, `grayscale`, `if_stuck` (Liste von Schritten: ist das Bild nach `timeout` noch da, werden sie ausgeführt statt eines Fehlers, z. B. eine verschluckte Taste nochmal drücken und erneut `expect_not`) |
+| `press_until` | Bild oder Liste von Varianten (eines reicht) | `keys` (z. B. `[left, up]`), `times` (höchstens so viele Runden, Standard 20), `threshold`, `grayscale`: ist das Bild nicht zu sehen, je Runde jede Taste einmal drücken und neu suchen, z. B. die Stadt mit den Pfeiltasten schieben, bis ein Gebäude auftaucht. Ist es schon zu sehen, wird nichts gedrückt |
 | `type` | Text (Umlaute möglich) | |
 | `press` | `enter`, `tab`, `ctrl+s`, …; mehrere Tasten mit Leerzeichen (`r b`) werden wie mit zwei Fingern abgerollt (Abstand `roll_gap`, Haltezeit `roll_hold` in `human`, die Tasten dürfen überlappen) | `times` |
 | `scroll` | Rasten (negativ = nach unten) | |
@@ -210,6 +213,14 @@ Die Wiederholung endet erfolgreich, sobald das `while`-Bild nicht mehr erscheint
   - wait_for: ok.png
     check_end: true   # ok.png steht auch im Niederlage-Dialog
   - press: esc
+```
+
+Mit `missing_ends_loop: true` an einem `click`/`move`/`wait_for`/`expect` beendet ein fehlendes Bild nur die innerste Schleife, ohne Fehler. Das hilft, wenn das `while`-Bild direkt nach einem Dialog noch im alten Stand zu sehen ist, zum Beispiel beim Kampfknopf nach dem letzten Kampf einer Questgruppe. Mit kurzem `timeout`, sonst wartet der Schritt erst die vollen 10 s:
+
+```yaml
+  - click: angriff.png
+    missing_ends_loop: true
+    timeout: 2
 ```
 
 Fehlt das `while`-Bild schon vor der ersten Runde, gilt der Ablauf als fehlgeschlagen.

@@ -42,11 +42,11 @@ steps:
     then:
       - press: b
   - first_seen:                 # nach dem Kampf kommt entweder das Ergebnis oder die zweite Welle
-      - if: Gex/Gex5 OK ESC.png
+      - if: Gemeinsam/OK ESC.png
       - if: Gemeinsam/QI Zweite Welle B.png   # gleiche Überschrift wie bei QI
         then:
           - press: b            # Auto-Kampf für die zweite Welle
-          - wait_for: Gex/Gex5 OK ESC.png
+          - wait_for: Gemeinsam/OK ESC.png
             timeout: 5
     timeout: 5
   - first_seen:                 # Sieg oder Niederlage, ohne auf das jeweils andere zu warten

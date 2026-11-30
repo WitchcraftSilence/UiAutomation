@@ -9,7 +9,7 @@ from logging.handlers import RotatingFileHandler
 import pystray
 from PIL import Image, ImageDraw
 
-from . import config, scenario as scenario_mod
+from . import config, power, scenario as scenario_mod
 from .control import Control
 from .hotkeys import HotkeyListener
 from .recorder import Recorder
@@ -65,6 +65,7 @@ class App:
         self._start_lock = threading.Lock()
         self._ui_queue = queue.Queue()
         self.hotkeys = None
+        self.lid = None                 # power.LidWatcher, wenn lid_control an ist
 
         # Tk läuft im Hauptthread: unsichtbares Hauptfenster, Steuerfenster, Aufnahmewerkzeug, Dialoge
         self.root = tk.Tk()
@@ -165,6 +166,7 @@ class App:
             self._run_thread.start()
 
     def _run(self, scenario):
+        self._set_lid("lid_running")
         try:
             result = self.runner.run(scenario, self.params_for(scenario))
             self.last_report = result.report_path
@@ -176,11 +178,50 @@ class App:
             self.notify("Interner Fehler", str(e)[:250], error=True)
         finally:
             self._set_state("idle")
+            self._after_run()
+
+    # ------------------------------------------------------------ Energieoptionen (Deckel)
+
+    def _set_lid(self, key):
+        """Zuklappen-Aktion aus power.lid_running bzw. lid_idle setzen. Fehler nur ins Log."""
+        cfg = self.cfg["power"]
+        if not cfg["lid_control"]:
+            return
+        try:
+            power.set_lid_action(cfg[key])
+            log.info("Zuklappen: %s", cfg[key])
+        except Exception:
+            log.exception("Zuklappen-Aktion '%s' ließ sich nicht setzen", cfg[key])
+
+    def _after_run(self):
+        """Nach dem Ablauf: Zuklappen wieder auf lid_idle. Ist der Deckel schon zu, reagiert Windows darauf
+        nicht mehr (nur auf das Zuklappen selbst), darum dann nach kurzer Wartezeit selbst schlafen gehen."""
+        cfg = self.cfg["power"]
+        self._set_lid("lid_idle")
+        if not (cfg["lid_control"] and cfg["sleep_if_closed"] and self.lid and self.lid.closed):
+            return
+        log.info("Deckel ist zu: in %s s Energie sparen", cfg["sleep_delay"])
+        t = threading.Timer(cfg["sleep_delay"], self._sleep_if_still_closed)
+        t.daemon = True
+        t.start()
+
+    def _sleep_if_still_closed(self):
+        # inzwischen aufgeklappt oder eine neue Sequenz gestartet: nicht schlafen
+        if self.lid and self.lid.closed and self.state == "idle":
+            try:
+                power.sleep()
+            except Exception:
+                log.exception("Energie sparen fehlgeschlagen")
 
     def params_for(self, scenario):
-        """Im Fenster gewählte Einstellungen einer Sequenz, sonst die Vorgaben."""
-        return {name: self.param_values.get((scenario.name, name), spec["default"])
-                for name, spec in scenario.params.items()}
+        """Im Fenster gewählte Einstellungen einer Sequenz, sonst die Vorgaben.
+
+        Eine gewählte Option, die es nach "Neu laden" nicht mehr gibt, fällt auf die Vorgabe zurück."""
+        values = {}
+        for name, spec in scenario.params.items():
+            v = self.param_values.get((scenario.name, name), spec["default"])
+            values[name] = v if v in spec["options"] else spec["default"]
+        return values
 
     def _on_pause_change(self, paused, reason):
         if self.state == "idle":
@@ -243,6 +284,11 @@ class App:
 
     def quit(self):
         self.control.stop()
+        if self._run_thread:
+            self._run_thread.join(5)      # setzt am Ende selbst lid_idle
+        self._set_lid("lid_idle")
+        if self.lid:
+            self.lid.stop()
         if self.hotkeys:
             self.hotkeys.stop()
         self.icon.stop()
@@ -285,6 +331,11 @@ class App:
     def _setup(self, icon):
         # läuft, sobald das Tray-Icon existiert, damit Meldungen beim Laden sichtbar sind
         icon.visible = True
+        # Zuklappen zurück auf lid_idle, auch falls das Programm zuvor mitten in einer Sequenz abstürzte
+        self._set_lid("lid_idle")
+        if self.cfg["power"]["lid_control"] and self.cfg["power"]["sleep_if_closed"]:
+            self.lid = power.LidWatcher()
+            self.lid.start()
         self.load_scenarios()
         self._start_hotkeys()
         icon.menu = self._build_menu()

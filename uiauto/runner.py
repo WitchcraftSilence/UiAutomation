@@ -86,6 +86,7 @@ class Runner:
         self.params = {}
         self._spots = {}        # bild -> (x, y, w, h) der letzten Fundstelle, für die schnelle Suche
         self._ends = []         # (schleife, find()-Argumente) je until-Bild, bei jeder Bildsuche mitgeprüft
+        self._loops = []        # Kennungen der laufenden Schleifen, innerste zuletzt (missing_ends_loop)
 
     # ------------------------------------------------------------ Hilfsfunktionen
 
@@ -188,6 +189,41 @@ class Runner:
             self.control.sleep(self.matching["poll_interval"])
             region = self._region()
 
+    def _wait_or_end(self, v, opts, timeout, threshold, gs):
+        """_wait_image für click/wait_for. Mit missing_ends_loop beendet ein fehlendes Bild die
+        innerste Schleife ohne Fehler (z. B. Kampfknopf nach dem letzten Kampf schon weg, obwohl
+        while ihn direkt nach esc noch im alten Stand der Liste gesehen hat)."""
+        try:
+            return self._wait_image(v, timeout, threshold, grayscale=gs, check_end=bool(opts.get("check_end")))
+        except StepFailed as e:
+            if opts.get("missing_ends_loop") and self._loops:
+                raise EndReached(f"'{v}' nicht mehr da ({e})", self._loops[-1]) from None
+            raise
+
+    PRESS_SETTLE = 0.2      # s nach den Tasten von press_until, bis das Bild nachgezogen ist
+
+    def _press_until(self, names, keys, times, human, threshold, grayscale):
+        """Ist keines der Bilder zu sehen, je Runde jede Taste aus keys einmal drücken und neu suchen,
+        höchstens times Runden. Ist eines schon zu sehen, wird nichts gedrückt."""
+        for n in range(times + 1):
+            self.control.check()
+            region = self._region()
+            shot = screen.grab(region)
+            self._check_ends(region, shot)
+            for name in names:
+                m = self.matcher.find(name, region, threshold, shot=shot, grayscale=grayscale)
+                if m:
+                    self._spots[name] = (m.x, m.y, m.w, m.h)
+                    return f"'{name}' zu sehen nach {n}× {' '.join(keys)} (Treffer {m.score:.2f})"
+            if n == times:
+                best = ", ".join(f"'{name}' {self.matcher.best_score(name, region, shot=shot, grayscale=grayscale):.2f}"
+                                 for name in names)
+                raise StepFailed(f"Nach {times}× {' '.join(keys)} nicht zu sehen "
+                                 f"(beste Übereinstimmungen: {best}; Schwelle {threshold:.2f})")
+            for k in keys:
+                human.press(k)
+            self.control.sleep(self.PRESS_SETTLE)
+
     def _execute(self, step, human, default_timeout):
         opts = step.options
         timeout = float(opts.get("timeout", default_timeout))
@@ -198,7 +234,7 @@ class Runner:
             v = self.params[v[1:]]                  # gewählte Einstellung, z. B. $klicks
 
         if a in ("click", "double_click", "right_click", "move"):
-            m = self._wait_image(v, timeout, threshold, grayscale=gs, check_end=bool(opts.get("check_end")))
+            m = self._wait_or_end(v, opts, timeout, threshold, gs)
             if opts.get("pick"):                # mehrere gleiche Knöpfe: den äußersten in dieser Richtung nehmen
                 region = self._region()
                 found = self.matcher.find_all(v, region, threshold, screen.grab(region), grayscale=gs) or [m]
@@ -214,10 +250,12 @@ class Runner:
                             target_size=size)
             return f"Treffer {m.score:.2f}, geklickt bei ({x}, {y})"
         if a in ("wait_for", "expect"):
-            m = self._wait_image(v, timeout, threshold, grayscale=gs, check_end=bool(opts.get("check_end")))
+            m = self._wait_or_end(v, opts, timeout, threshold, gs)
             return f"Treffer {m.score:.2f} bei ({m.x}, {m.y})"
         if a == "drag_over":
             return self._drag_over(v, human, timeout, threshold, gs)
+        if a == "press_until":
+            return self._press_until(v, opts["keys"], int(opts.get("times", 20)), human, threshold, gs)
         if a == "if_seen":
             try:
                 m = self._wait_image(v, timeout, threshold, grayscale=gs, skip_if=opts.get("skip_if"))
@@ -1080,6 +1118,7 @@ class Runner:
         if isinstance(max_rounds, str):
             max_rounds = self.params[max_rounds[1:]]    # gewählte Einstellung, z. B. $durchlaeufe
         rounds = 0
+        self._loops.append(token)
         try:
             while not max_rounds or rounds < max_rounds:
                 round_phase = f"{phase} › Runde {rounds + 1}" if nested and phase != "Ablauf" else f"Runde {rounds + 1}"
@@ -1138,6 +1177,7 @@ class Runner:
             return True
         finally:
             self._ends = [x for x in self._ends if x[0] is not token]
+            self._loops.remove(token)
 
     def run(self, scenario, params=None):
         """params: gewählte Einstellungen {name: wert}; fehlende nehmen die Vorgabe aus der Sequenz."""

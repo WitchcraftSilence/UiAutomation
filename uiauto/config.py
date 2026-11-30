@@ -21,6 +21,14 @@ DEFAULTS = {
         "reports": "reports",
         "logs": "logs",
     },
+    "power": {
+        # Zuklappen des Laptops: nichts, energie_sparen, ruhezustand, herunterfahren
+        "lid_control": True,            # false = Energieoptionen nie anfassen
+        "lid_running": "nichts",        # solange eine Sequenz läuft (auch pausiert)
+        "lid_idle": "energie_sparen",   # sonst (auch beim Programmstart und -ende)
+        "sleep_if_closed": True,        # Deckel schon zu, wenn die Sequenz endet: selbst schlafen gehen
+        "sleep_delay": 5,               # s Wartezeit davor (Meldung, Bericht)
+    },
     "hotkeys": {
         "stop": "ctrl+alt+f12",
         "pause": "ctrl+alt+f11",

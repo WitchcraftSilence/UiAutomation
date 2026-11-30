@@ -9,8 +9,8 @@ human:
 
 params:
   durchlaeufe:                  # im Steuerfenster als Auswahl unter der Sequenz; gilt auch für den Hotkey
-    options: [2, 4, 6, 9, 12, 20]
-    default: 2
+    options: [4, 6, 9, 12, 20]
+    default: 4
 
 # Tooltips vermeiden: Nach dem Einsammeln geht die Maus kurz vom Gebäude weg. Dann ist Bild 1
 # (Mond mit "zz") frei zu sehen, zeigt, wo das Gebäude ist, und wird direkt angeklickt.

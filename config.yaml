@@ -29,3 +29,11 @@ human:
 notifications:
   seconds: 2                    # so lange bleiben Meldungen stehen; 0 = keine (nur im Log)
   error_seconds: 6              # Fehler bleiben länger und kommen auch bei seconds: 0
+
+power:
+  # Zuklappen des Laptops (Energieoptionen): nichts, energie_sparen, ruhezustand, herunterfahren
+  lid_control: true             # false = Energieoptionen nie anfassen
+  lid_running: nichts           # solange eine Sequenz läuft (auch pausiert)
+  lid_idle: energie_sparen      # sonst, auch beim Programmstart und -ende
+  sleep_if_closed: true         # Deckel schon zu, wenn die Sequenz endet: selbst Energie sparen
+  sleep_delay: 5                # s Wartezeit davor

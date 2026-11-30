@@ -14,16 +14,20 @@ steps:
     - if: Held/Held1 A.png
     - if: Held/Held5 V.png
     - if: Held/Gesammelt.png
-    - if: Held/Einsammeln.png
+    - if: Gemeinsam/Einsammeln.png
       grayscale: false
   timeout: 5
 - repeat:                     # Schleife 1
     while: Held/Held1 A.png       # steht dort "Gesammelt", fehlt das Bild: Schleife endet nach timeout
     until: Gemeinsam/GG Niederlage.png
     timeout: 2                  # nicht als until: "Gesammelt" steht auch beim Verteidigen-Knopf
+    max: 20                     # eine Questgruppe hat 20 Kämpfe. Direkt nach esc zeigt die Liste kurz noch
+                                # den alten Knopf: ohne max startete am 25.11. eine 21. Runde ins Leere
   steps:                      # gleiche Höhe wie "repeat:"
     - click: Held/Held1 A.png
       grayscale: false            # nicht mit dem grauen End-Screen verwechseln
+      missing_ends_loop: true     # nach dem letzten Kampf zeigt die Liste direkt nach esc kurz noch den Knopf,
+      timeout: 2                  # dann ist er weg: Schleife endet, weiter mit der nächsten (25.11.)
     - wait_for: Gemeinsam/EinheitenErsetzen R.png
     - press: r
     - press: b
@@ -40,9 +44,12 @@ steps:
     while: Held/Held5 V.png       # steht dort "Gesammelt", fehlt das Bild: weiter zum Einsammeln
     until: Gemeinsam/GG Niederlage.png
     timeout: 2
+    max: 20                     # 20 Kämpfe je Questgruppe, wie Schleife 1
   steps:
     - click: Held/Held5 V.png
       grayscale: false            # nicht mit dem grauen End-Screen verwechseln
+      missing_ends_loop: true     # nach dem letzten Kampf zeigt die Liste direkt nach esc kurz noch den Knopf,
+      timeout: 2                  # dann ist er weg: Schleife endet, weiter mit der nächsten (25.11.)
     - wait_for: Gemeinsam/EinheitenErsetzen R.png
     - press: r
     - press: b
@@ -56,11 +63,11 @@ steps:
     - press: esc
     - expect_not: Gemeinsam/GG Niederlage.png
 - repeat:                     # Schleife 3: Hilfe-Belohnungen einsammeln, solange der Knopf da ist
-    while: Held/Einsammeln.png
+    while: Gemeinsam/Einsammeln.png
     grayscale: false            # farbig vergleichen (grüner Knopf)
     timeout: 2                  # so lange nach dem letzten Dialog auf einen weiteren Knopf warten
   steps:
-    - click: Held/Einsammeln.png
+    - click: Gemeinsam/Einsammeln.png
       grayscale: false
     - wait_for: Gemeinsam/OK Braun ESC.png
     - repeat:                 # zwei OK-Dialoge nacheinander, jeden schließen

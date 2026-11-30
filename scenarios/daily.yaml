@@ -1,0 +1,86 @@
+name: Daily erzeugen
+hotkey: ctrl+alt+d
+
+# Schloss in der Stadt anklicken, im Dialog zweimal den grünen Knopf "Einsammeln", dann mit ESC schließen.
+# "Einsammeln" farbig vergleichen: das graue "Gesammelt" erreicht in Graustufen 0,80, farbig 0,76 (Held, 25.11.).
+human:
+  think_time: [0.1, 0.25]
+  move_speed: 1.2
+  hover_time: [0.08, 0.2]
+
+steps:
+  - press_until:                     # Schloss steht ganz links oben: nicht zu sehen, Stadt dorthin schieben
+      - Daily/1 Schloss.png
+      - Daily/schloss2.png          # anderes Aussehen des Schlosses
+      - Daily/schloss3.png          # Dach und Fassade nach Stufe 11 (28.11., die alten Bilder nur 0,45)
+    keys: [left, up]
+    times: 30
+  - first_seen:                     # das gefundene Schloss anklicken: öffnet den Dialog
+      - if: Daily/1 Schloss.png
+        then:
+          - click: Daily/1 Schloss.png
+            think: 0
+      - if: Daily/schloss2.png
+        then:
+          - click: Daily/schloss2.png
+            think: 0
+      - if: Daily/schloss3.png
+        then:
+          - click: Daily/schloss3.png
+            think: 0
+    timeout: 2
+  # Nach jedem Einsammeln kommt ein Dialog: einmal mit braunem "OK", einmal mit braunem "Schließen".
+  # Erst schließen, sonst zählt das zweite Einsammeln nicht (26.11.). Alle Knöpfe klicken: esc schloss den
+  # OK-Dialog nicht (26.11. 09:32, erst nach 9,6 s zu). Das OK hier ist schmaler als Gemeinsam/OK Braun ESC
+  # (nur 0,72 ähnlich), darum eigenes Bild Daily/OK Braun.
+  - click: Gemeinsam/Einsammeln.png
+    grayscale: false
+  - wait: [0.6, 0.8]                # Folgedialog abwarten: "Schließen" des Burgsystems ist immer zu sehen
+  - first_seen: &dialog_zu
+      - if: Daily/OK Braun.png
+        then:
+          - click: Daily/OK Braun.png
+          - expect_not: Daily/OK Braun.png
+            think: 0
+      # Das Burgsystem hat unten ebenfalls "Schließen" (27.11.): den oberen nehmen, das ist der Folgedialog.
+      # Kein expect_not: der Knopf des Burgsystems bleibt sichtbar.
+      - if: Gemeinsam/schließen braun.png
+        then:
+          - click: Gemeinsam/schließen braun.png
+            pick: oben
+    timeout: 3
+  - wait: [0.3, 0.5]                # Dialog aktualisiert sich, sonst trifft der zweite Klick noch den alten Knopf
+  - click: Gemeinsam/Einsammeln.png
+    grayscale: false
+  - wait: [0.6, 0.8]
+  - first_seen: *dialog_zu          # dieselben zwei Fälle wie oben
+    timeout: 3
+  - wait: [0.3, 0.5]
+  - if_seen: Gemeinsam/schließen braun.png   # Burgsystem selbst schließen (falls noch offen)
+    timeout: 1
+    then:
+      - click: Gemeinsam/schließen braun.png
+      - expect_not: Gemeinsam/schließen braun.png
+        think: 0
+
+  # Handelsplatz: in der Liste nach unten blättern, bis der Spiegel zu sehen ist, ihn wählen und einsammeln
+  - click: Daily/Handelsplatz.png
+  - repeat:                         # so lange den Pfeil nach unten klicken, bis der Spiegel erscheint
+      while: Daily/Arrow Down Click.png
+      until: Daily/Spiegel.png      # beendet nur diese Schleife (auch schon vor dem ersten Klick)
+      timeout: 2
+      max: 30                       # Sicherung: Pfeil bleibt sichtbar, Spiegel kommt nie
+    steps:
+      - click: Daily/Arrow Down Click.png
+      - wait: [0.2, 0.3]            # Liste ist weitergerückt, bevor wieder nach dem Spiegel gesucht wird
+  - click: Daily/Spiegel.png
+  - click: Gemeinsam/Einsammeln.png
+    grayscale: false
+  - if_seen: Daily/OK Braun.png     # kommt nicht immer: dann nach timeout ohne Fehler weiter
+    timeout: 1.5
+    then:
+      - click: Daily/OK Braun.png   # klicken: esc schließt den Daily-OK-Dialog nicht
+      - expect_not: Daily/OK Braun.png   # erst zu, sonst geht das esc danach daran verloren
+        think: 0
+  - wait: [0.3, 0.5]
+  - press: esc

@@ -3,7 +3,8 @@ hotkey: ctrl+alt+r
 
 # Gold-Blaupausen veredeln: Arche → "Blaupausen" → "Blaupausen-Veredelung", dann im Dropdown alle Gebäude
 # der Reihe nach durchgehen. Veredelt wird nur bei Die Arche, Castel del Monte, Aachener Dom, Observatorium,
-# Zeusstatue, Deal Castle und Royal Albert Hall, je Gebäude höchstens 1×, und nur wenn
+# Zeusstatue, Deal Castle, Royal Albert Hall, Burg Himeji, Terrakotta-Armee, Arktische Orangerie und
+# Saatgut-Tresor, je Gebäude höchstens 1×, und nur wenn
 #   - die Zahl neben "Veredeln" eine 5 ist (heute noch nicht veredelt) und
 #   - keine Diamanten verlangt werden (fehlt etwas, steht ein Diamant im Knopf und in der Kostenliste).
 #
@@ -64,16 +65,16 @@ steps:
         then: *veredeln
       - if: Raffinerie/RAH.png      # Royal Albert Hall
         then: *veredeln
+      - if: Raffinerie/Burg.png     # Burg Himeji
+        then: *veredeln
+      - if: Raffinerie/TA.png       # Terrakotta-Armee
+        then: *veredeln
+      - if: Raffinerie/AO.png       # Arktische Orangerie
+        then: *veredeln
+      - if: Raffinerie/ST.png       # Saatgut-Tresor
+        then: *veredeln
       # --- diese nicht ---
       - if: Raffinerie/Alca.png     # Alcatraz
-        then: []
-      - if: Raffinerie/Burg.png     # Burg Himeji
-        then: []
-      - if: Raffinerie/TA.png       # Terrakotta-Armee
-        then: []
-      - if: Raffinerie/AO.png       # Arktische Orangerie
-        then: []
-      - if: Raffinerie/ST.png       # Saatgut-Tresor
         then: []
       - if: Raffinerie/CF.png       # Château Frontenac
         then: []
@@ -95,14 +96,14 @@ steps:
         then: []
     timeout: 3
 
-  # Die übrigen Gebäude: 20 Bilder, also noch 19× weiter. Neues Gebäude: Bild aufnehmen, oben eintragen
+  # Die übrigen Gebäude: 21 Bilder, also noch 20× weiter (WF fehlte am 28.11. mit max 19), eine Runde Reserve. Neues Gebäude: Bild aufnehmen, oben eintragen
   # und max erhöhen. Am Listenende ändert Pfeil runter nichts mehr, zu viele Runden schaden also nicht.
   # Einmal sicherstellen, dass die Tastatur beim Dropdown ist (Arche per Listenklick gewählt, evtl. nicht veredelt)
   - click: Raffinerie/BPRaf 4 Dropdown Click.png
   - press: space
   - repeat:
       while: Raffinerie/BPRaf 4 Dropdown Click.png    # Dialog noch offen
-      max: 19
+      max: 21
     steps:                                            # Tastatur ist beim Dropdown (s. oben)
       - press: down                                   # nächstes Gebäude
       - wait: [0.6, 0.9]

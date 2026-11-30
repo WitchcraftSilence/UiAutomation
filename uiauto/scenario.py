@@ -21,6 +21,7 @@ ACTIONS = {
     "expect": True,
     "expect_not": True,
     "if_seen": True,        # führt 'then' nur aus, wenn das Bild erscheint
+    "press_until": True,    # Tasten aus 'keys' drücken, bis das Bild (oder eines der Liste) zu sehen ist (z. B. Stadt schieben)
     "if_counter": False,    # Leiste (Bild oder Liste) finden, "x/total" rechts lesen; 'then', wenn 'when' zutrifft
     "replace_damaged": False,   # {army: bild, pool: bild}: beschädigte Einheiten gegen gesunde gleicher Art tauschen
     "negotiate": False,     # {suggestions, menu, pay, success, failed?}: Vorschläge der Tabelle übernehmen
@@ -36,7 +37,7 @@ ACTIONS = {
     "repeat": False,        # verschachtelte Schleife: Wert wie repeat der Sequenz, Schritte unter 'steps'
 }
 OPTIONS = {"timeout", "threshold", "offset", "times", "note", "then", "grayscale", "skip_if", "steps", "think",
-           "when", "if_missing", "check_end", "pick", "if_stuck"}
+           "when", "if_missing", "check_end", "pick", "if_stuck", "missing_ends_loop", "keys"}
 
 
 class ScenarioError(Exception):
@@ -58,6 +59,8 @@ class Step:
                 text += f" until: {' | '.join(self.value['until'])}"
         elif self.action == "if_counter":
             text = "if_counter: " + " | ".join(self.value)
+        elif self.action == "press_until":
+            text = "press_until: " + " | ".join(self.value)
         elif self.action == "replace_damaged":
             text = f"replace_damaged: {' | '.join(self.value['army'])} ← {self.value['pool']}"
         elif self.action == "negotiate":
@@ -106,7 +109,7 @@ def _parse_step(raw, where, images_dir):
     value = raw[action]
     options = {k: v for k, v in raw.items() if k in OPTIONS}
 
-    if action == "drag_over":   # ein Bild oder eine Liste von Varianten desselben Symbols
+    if action in ("drag_over", "press_until"):   # ein Bild oder eine Liste von Varianten
         value = [str(v) for v in value] if isinstance(value, list) else [str(value)]
         for img in value:
             if not (images_dir / img).exists():
@@ -120,6 +123,18 @@ def _parse_step(raw, where, images_dir):
         for key in (seq[0].split("+") if len(seq) == 1 else seq):
             if key.strip() not in pyautogui.KEYBOARD_KEYS:
                 raise ScenarioError(f"{where}: unbekannte Taste '{key}'")
+    if action == "press_until":
+        keys = options.get("keys")
+        if isinstance(keys, str):
+            keys = keys.split()
+        if not isinstance(keys, list) or not keys:
+            raise ScenarioError(f"{where}: press_until braucht 'keys', z. B. keys: [left, up]")
+        options["keys"] = [str(k).strip().lower() for k in keys]
+        for key in options["keys"]:
+            if key not in pyautogui.KEYBOARD_KEYS:
+                raise ScenarioError(f"{where}: unbekannte Taste '{key}'")
+    elif "keys" in options:
+        raise ScenarioError(f"{where}: 'keys' gibt es nur bei press_until")
     if "think" in options:
         t = options["think"]
         ok = (isinstance(t, (int, float)) and not isinstance(t, bool) and t >= 0) or (
@@ -242,6 +257,11 @@ def _parse_step(raw, where, images_dir):
         raise ScenarioError(f"{where}: 'then' gibt es nur bei if_seen und if_counter")
     if action != "if_seen" and "skip_if" in options:
         raise ScenarioError(f"{where}: 'skip_if' gibt es nur bei if_seen")
+    if "missing_ends_loop" in options:
+        if action not in ("click", "double_click", "right_click", "move", "wait_for", "expect"):
+            raise ScenarioError(f"{where}: 'missing_ends_loop' gibt es nur bei click, move, wait_for und expect")
+        if not isinstance(options["missing_ends_loop"], bool):
+            raise ScenarioError(f"{where}: missing_ends_loop erwartet true oder false")
     if action not in ("click", "double_click", "right_click", "move", "wait_for", "expect") and "check_end" in options:
         raise ScenarioError(f"{where}: 'check_end' gibt es nur bei click, move, wait_for und expect")
     if "pick" in options:
